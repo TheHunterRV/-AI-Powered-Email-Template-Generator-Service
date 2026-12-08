@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Email Template Generator</title>
+  <style>
+    :root { font: 16px system-ui, sans-serif; color: #192837; background: #eff3f4; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 42rem; margin: 7vh auto; padding: 0 1rem; }
+    h1 { font-size: clamp(1.8rem, 6vw, 2.65rem); letter-spacing: -.045em; }
+    form, article { padding: clamp(1rem, 5vw, 2rem); background: white; border: 1px solid #d8e2e6; border-radius: 14px; }
+    label { display: block; margin-bottom: .4rem; font-weight: 650; }
+    input, textarea { width: 100%; margin-bottom: 1.2rem; border: 1px solid #aabac1; border-radius: 7px; padding: .75rem; font: inherit; }
+    textarea { resize: vertical; }
+    button { background: #155d53; color: white; font: inherit; font-weight: 650; border: 0; border-radius: 7px; padding: .75rem 1rem; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    article { margin-top: 1rem; overflow-wrap: anywhere; }
+    h2 { margin: 0 0 .75rem; font-size: 1.2rem; }
+    #body { white-space: pre-wrap; line-height: 1.55; }
+    #status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Email Template Generator</h1>
+    <form id="generator">
+      <label for="purpose">Purpose</label>
+      <textarea id="purpose" name="purpose" rows="4" maxlength="1000" placeholder="Follow up after a product demo" required></textarea>
+      <label for="recipient_name">Recipient name</label>
+      <input id="recipient_name" name="recipient_name" maxlength="120" placeholder="Priya" required>
+      <label for="tone">Tone</label>
+      <input id="tone" name="tone" maxlength="80" value="Friendly and professional" required>
+      <button type="submit">Generate email</button>
+    </form>
+    <p id="status" role="status"></p>
+    <article id="draft" hidden>
+      <h2 id="subject"></h2>
+      <div id="body"></div>
+    </article>
+  </main>
+  <script>
+    const form = document.querySelector('#generator')
+    const button = form.querySelector('button')
+    const status = document.querySelector('#status')
+    const draft = document.querySelector('#draft')
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault()
+      button.disabled = true
+      draft.hidden = true
+      status.textContent = 'Generating your email. A local model may take a minute or two.'
+      try {
+        const response = await fetch('/api/email-templates', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        })
+        const data = await response.json()
+        if (!response.ok) {
+          const details = Object.entries(data.details ?? {}).map(([field, message]) => {
+            return field.replaceAll('_', ' ') + ' — ' + message
+          })
+          status.textContent = details.length ? details.join(' ') : data.error
+          return
+        }
+        document.querySelector('#subject').textContent = data.subject
+        document.querySelector('#body').textContent = data.body
+        draft.hidden = false
+        status.textContent = 'Generated in ' + (data.generation_ms / 1000).toFixed(1) + ' seconds.'
+      } catch {
+        status.textContent = 'Could not reach the email service. Check that it is running and try again.'
+      } finally {
+        button.disabled = false
+      }
+    })
+  </script>
+</body>
+</html>
